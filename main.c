@@ -133,3 +133,4 @@ int main(void)
     free(dico.tab);
     return 0;
 }
+
