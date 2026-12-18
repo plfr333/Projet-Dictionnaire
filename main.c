@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
 
 #define MAX 100
 #define FICHIER "dict.txt"
@@ -20,69 +19,66 @@ typedef struct {
 
 void sauvegarder(Dico *d);
 
-/* enleve les espaces a la fin */
-void enleverEspaces(char *s)
+/* enleve les espaces au debut et a la fin, renvoie le debut de la chaine */
+char *nettoyer(char *s)
 {
-    int n = strlen(s);
-    while (n > 0 && isspace((unsigned char)s[n - 1])) {
+    int n;
+
+    while (*s == ' ')
+        s++;
+    n = strlen(s);
+    while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\n' || s[n - 1] == '\r')) {
         s[n - 1] = '\0';
         n--;
     }
+    return s;
 }
 
-/* compare 2 mots sans regarder les majuscules */
-int memeMot(char *a, char *b)
-{
-    int i = 0;
-    while (a[i] != '\0' && b[i] != '\0') {
-        if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i]))
-            return 0;
-        i++;
-    }
-    return a[i] == b[i];
-}
-
-/* lit une saisie, renvoie 0 si on tape r */
+/* lit une saisie au clavier, renvoie 0 si on tape r */
 int saisir(char *s, int taille)
 {
-    while (1) {
-        if (fgets(s, taille, stdin) == NULL)
-            return 0;
+    char tmp[300];
+    char *p;
+    int c;
 
-        char *p = strchr(s, '\n');
-        if (p != NULL)
-            *p = '\0';
-        else {
-            int c;
+    while (1) {
+        if (fgets(tmp, sizeof(tmp), stdin) == NULL)
+            return 0;
+        if (strchr(tmp, '\n') == NULL) {
             while ((c = getchar()) != '\n' && c != EOF)
                 ;
         }
-        enleverEspaces(s);
+        p = nettoyer(tmp);
 
-        if (strcmp(s, "r") == 0 || strcmp(s, "R") == 0)
+        if (strcmp(p, "r") == 0 || strcmp(p, "R") == 0)
             return 0;
-        if (s[0] == '\0')
+        if (p[0] == '\0')
             printf("Champ vide, recommence : ");
-        else if (strchr(s, ':') != NULL)
+        else if (strchr(p, ':') != NULL)
             printf("Pas de ':' dans le texte, recommence : ");
-        else
+        else {
+            strncpy(s, p, taille - 1);
+            s[taille - 1] = '\0';
             return 1;
+        }
     }
 }
 
 void attendre(void)
 {
     char c[20];
+
     do {
         printf("\nr pour revenir au menu : ");
         if (fgets(c, sizeof(c), stdin) == NULL)
             return;
-    } while (tolower((unsigned char)c[0]) != 'r');
+    } while (c[0] != 'r' && c[0] != 'R');
 }
 
 int agrandir(Dico *d)
 {
     Mot *nouveau = realloc(d->tab, d->cap * 2 * sizeof(Mot));
+
     if (nouveau == NULL) {
         printf("Erreur memoire\n");
         return 0;
@@ -96,6 +92,7 @@ void charger(Dico *d)
 {
     FILE *f = fopen(FICHIER, "r");
     char ligne[800];
+    char *p1, *p2, *p3;
     Mot m;
 
     if (f == NULL) {
@@ -103,15 +100,23 @@ void charger(Dico *d)
         return;
     }
     while (fgets(ligne, sizeof(ligne), f) != NULL) {
-        if (sscanf(ligne, " %99[^:]: %299[^:]: %99[^\n]", m.mot, m.def, m.trad) == 3) {
-            enleverEspaces(m.mot);
-            enleverEspaces(m.def);
-            enleverEspaces(m.trad);
-            if (d->nb == d->cap && !agrandir(d))
-                break;
-            d->tab[d->nb] = m;
-            d->nb++;
-        }
+        p1 = strtok(ligne, ":");
+        p2 = strtok(NULL, ":");
+        p3 = strtok(NULL, "\n");
+        if (p1 == NULL || p2 == NULL || p3 == NULL)
+            continue;   /* ligne pas au bon format */
+
+        strncpy(m.mot, nettoyer(p1), MAX - 1);
+        m.mot[MAX - 1] = '\0';
+        strncpy(m.def, nettoyer(p2), 299);
+        m.def[299] = '\0';
+        strncpy(m.trad, nettoyer(p3), MAX - 1);
+        m.trad[MAX - 1] = '\0';
+
+        if (d->nb == d->cap && !agrandir(d))
+            break;
+        d->tab[d->nb] = m;
+        d->nb++;
     }
     fclose(f);
     printf("%d mot(s) charge(s)\n", d->nb);
@@ -134,6 +139,7 @@ void sauvegarder(Dico *d)
 void afficher(Dico *d)
 {
     int i;
+
     printf("\n--- Dictionnaire ---\n");
     if (d->nb == 0)
         printf("Vide pour l'instant.\n");
@@ -145,6 +151,7 @@ void afficher(Dico *d)
 void ajouter(Dico *d)
 {
     Mot m;
+
     printf("\n--- Ajouter un mot ---\n");
     while (1) {
         if (d->nb == d->cap && !agrandir(d))
@@ -178,7 +185,7 @@ void supprimer(Dico *d)
             return;
 
         for (i = 0; i < d->nb; i++) {
-            if (memeMot(d->tab[i].mot, mot))
+            if (strcmp(d->tab[i].mot, mot) == 0)
                 break;
         }
         if (i == d->nb) {
@@ -194,17 +201,15 @@ void supprimer(Dico *d)
     printf("Le dictionnaire est vide.\n");
 }
 
-void definition(Dico *d)
+void definition(void)
 {
-    (void)d;
     printf("\n--- Definition ---\n");
     printf("pas encore fait\n");
     attendre();
 }
 
-void traduction(Dico *d)
+void traduction(void)
 {
-    (void)d;
     printf("\n--- Traduction ---\n");
     printf("pas encore fait\n");
     attendre();
@@ -245,11 +250,11 @@ int main(void)
             choix = atoi(ligne);
 
         switch (choix) {
-            case 1: afficher(&d);    break;
-            case 2: ajouter(&d);     break;
-            case 3: supprimer(&d);   break;
-            case 4: definition(&d);  break;
-            case 5: traduction(&d);  break;
+            case 1: afficher(&d);   break;
+            case 2: ajouter(&d);    break;
+            case 3: supprimer(&d);  break;
+            case 4: definition();   break;
+            case 5: traduction();   break;
             case 6:
                 sauvegarder(&d);
                 printf("Sauvegarde dans %s, a bientot !\n", FICHIER);
