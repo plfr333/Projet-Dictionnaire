@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 #define TAILLE_MOT    50    /* taille mot ou traduction */
 #define TAILLE_DEF    200   /* taille définition */
 #define TAILLE_LIGNE  600   /* taille ligne du fichier */
@@ -66,20 +65,7 @@ int lireLigne(FILE *fichier, char texte[], int taille)
     return 1;
 }
 
-/* 1 si texte contient ':' */
-int contientDeuxPoints(char texte[])
-{
-    int i;
-
-    for (i = 0; texte[i] != '\0'; i++) {
-        if (texte[i] == ':') {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-/* Pose question, recommence si vide ou ':' */
+/* Pose question, recommence si vide */
 void saisirTexte(char question[], char reponse[], int taille)
 {
     int correct = 0;    /* 1 si réponse valide */
@@ -91,8 +77,8 @@ void saisirTexte(char question[], char reponse[], int taille)
             return;     /* rien à lire : abandon */
         }
 
-        if (reponse[0] == '\0' || contientDeuxPoints(reponse)) {
-            printf("Saisie invalide (vide ou avec ':').\n");
+        if (reponse[0] == '\0') {
+            printf("Saisie vide.\n");
         } else {
             correct = 1;
         }
